@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Class Global Chat</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+body{
+  margin:0;
+  font-family:sans-serif;
+  background:#f2f2f2;
+}
+
+/* ===== 画面 ===== */
+#login,#chat{
+  height:100vh;
+}
+
+/* ===== 開始画面 ===== */
+#login{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+.box{
+  background:#fff;
+  padding:30px;
+  width:300px;
+  text-align:center;
+  border-radius:8px;
+}
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:10px;
+}
+button:disabled{opacity:0.4;}
+
+/* ===== チャット画面 ===== */
+#chat{
+  display:none;
+  flex-direction:column;
+}
+.header{
+  background:#2196F3;
+  color:#fff;
+  padding:10px;
+}
+.messages{
+  flex:1;
+  padding:10px;
+  overflow-y:auto;
+  background:#fafafa;
+}
+.msg.me{text-align:right;}
+.msg.other{text-align:left;}
+small{color:#666;}
+
+/* ===== 送信エリア（8:2） ===== */
+.send{
+  display:flex;
+  padding:8px;
+  background:#eee;
+}
+.send input{
+  flex:8;              /* 80% */
+  font-size:16px;
+  padding:10px;
+}
+.send button{
+  flex:2;              /* 20% */
+  font-size:14px;
+  padding:10px;
+}
+</style>
+</head>
+<body>
+
+<!-- ===== 開始画面 ===== -->
+<div id="login">
+  <div class="box">
+    <h3>名前を入力</h3>
+    <input id="name" placeholder="1文字以上">
+    <button id="start" disabled>開始</button>
+  </div>
+</div>
+
+<!-- ===== 全体チャット画面 ===== -->
+<div id="chat">
+  <div class="header">
+    全体チャット：<b id="me"></b>
+  </div>
+
+  <div class="messages" id="messages"></div>
+
+  <div class="send">
+    <input id="msg" placeholder="メッセージ">
+    <button id="send">送信</button>
+  </div>
+</div>
+
+<script>
+/* ===== 開始処理（必ず動く） ===== */
+const login = document.getElementById("login");
+const chat  = document.getElementById("chat");
+const nameInput = document.getElementById("name");
+const startBtn  = document.getElementById("start");
+const meLabel   = document.getElementById("me");
+
+let me = "";
+
+nameInput.addEventListener("input", () => {
+  startBtn.disabled = nameInput.value.trim().length < 1;
+});
+
+startBtn.onclick = () => {
+  me = nameInput.value.trim();
+
+  login.style.display = "none";
+  chat.style.display  = "flex";
+  meLabel.innerText = me;
+
+  initFirebase();
+  listenGlobalChat();
+};
+
+/* ===== Firebase ===== */
+let db;
+let initialized = false;
+
+function initFirebase(){
+  if(initialized) return;
+
+  firebase.initializeApp({
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    databaseURL: "https://YOUR_PROJECT_ID.firebaseio.com",
+    projectId: "YOUR_PROJECT_ID"
+  });
+
+  db = firebase.database();
+  initialized = true;
+}
+
+/* ===== 全体チャット ===== */
+const messages = document.getElementById("messages");
+const msgInput = document.getElementById("msg");
+
+function listenGlobalChat(){
+  db.ref("global").limitToLast(100).on("child_added", snap => {
+    const d = snap.val();
+    const div = document.createElement("div");
+    div.className = "msg " + (d.user === me ? "me" : "other");
+    div.innerHTML = `<small>${d.user}</small><br>${d.text}`;
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  });
+}
+
+/* ===== 送信 ===== */
+document.getElementById("send").onclick = () => {
+  const text = msgInput.value.trim();
+  if(!text) return;
+
+  db.ref("global").push({
+    user: me,
+    text: text,
+    time: Date.now()
+  });
+  msgInput.value = "";
+};
+
+/* Enterキー送信（おまけ） */
+msgInput.addEventListener("keydown", e => {
+  if(e.key === "Enter") document.getElementById("send").click();
+});
+</script>
+
+</body>
+</html>
